@@ -15043,6 +15043,8 @@ Main = (function()
 		for _, loadedplugin in pairs(Main.Plugins) do
 			Main.CreateApp({Name = loadedplugin.PluginData.FriendlyName, IconMap = Explorer.ClassIcons, Icon = "Attachment", Window = loadedplugin.Window})
 		end
+
+		Main.CreateApp({Name = "DexBot", Icon = "rbxassetid://77569401231022", Window = dexBotWindow})
 		
 		Lib.ShowGui(gui)
 	end
