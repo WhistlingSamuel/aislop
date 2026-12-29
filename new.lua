@@ -14872,26 +14872,31 @@ Main = (function()
 			end		
 		end)
 		
-		-- DexBot chat window
+		-- DexBot: offline, rule-based Roblox coding assistant.
+		-- It never sends game data or code to an external service.
 		local function createDexBotWindow()
 			local window = Lib.Window.new()
 			window:SetTitle("DexBot")
-			window:SetSize(390, 360)
-			window.GuiElems.Main.Position = UDim2.new(0.5, -195, 0.5, -180)
-			window.MinX = 280
-			window.MinY = 240
+			window:SetSize(420, 390)
+			window.GuiElems.Main.Position = UDim2.new(0.5, -210, 0.5, -195)
+			window.MinX = 300
+			window.MinY = 260
 
 			local content = window.ContentPane
-			local background = content.BackgroundColor3
 			local textColor = Settings.Theme.Text or Color3.fromRGB(235,235,235)
 			local panelColor = Settings.Theme.Main1 or Color3.fromRGB(42,42,42)
 			local inputColor = Settings.Theme.Menu or Color3.fromRGB(35,35,35)
+			local history = {}
+			local messageCount = 0
+			local lastGeneratedCode = nil
+			local scanCache = {}
+			local scanTime = 0
 
 			local heading = Instance.new("TextLabel")
 			heading.Name = "DexBotHeading"
 			heading.BackgroundTransparency = 1
-			heading.Position = UDim2.new(0, 10, 0, 8)
-			heading.Size = UDim2.new(1, -20, 0, 22)
+			heading.Position = UDim2.new(0, 10, 0, 7)
+			heading.Size = UDim2.new(1, -20, 0, 21)
 			heading.Font = Enum.Font.SourceSansSemibold
 			heading.Text = "DexBot"
 			heading.TextColor3 = textColor
@@ -14902,22 +14907,51 @@ Main = (function()
 			local subtitle = Instance.new("TextLabel")
 			subtitle.Name = "DexBotSubtitle"
 			subtitle.BackgroundTransparency = 1
-			subtitle.Position = UDim2.new(0, 10, 0, 29)
-			subtitle.Size = UDim2.new(1, -20, 0, 18)
+			subtitle.Position = UDim2.new(0, 10, 0, 27)
+			subtitle.Size = UDim2.new(1, -20, 0, 17)
 			subtitle.Font = Enum.Font.SourceSans
-			subtitle.Text = ""
+			subtitle.Text = "OFFLINE MODE  |  LOCAL RULES + GAME INSPECTION"
 			subtitle.TextColor3 = Color3.fromRGB(155,155,155)
-			subtitle.TextSize = 12
+			subtitle.TextSize = 10
 			subtitle.TextXAlignment = Enum.TextXAlignment.Left
 			subtitle.Parent = content
+
+			local toolbar = Instance.new("Frame")
+			toolbar.Name = "DexBotToolbar"
+			toolbar.BackgroundTransparency = 1
+			toolbar.Position = UDim2.new(0, 8, 0, 48)
+			toolbar.Size = UDim2.new(1, -16, 0, 27)
+			toolbar.Parent = content
+
+			local function makeToolButton(name, caption, x, width)
+				local b = Instance.new("TextButton")
+				b.Name = name
+				b.BackgroundColor3 = Color3.fromRGB(58,58,58)
+				b.BorderSizePixel = 0
+				b.Position = UDim2.new(0, x, 0, 0)
+				b.Size = UDim2.new(0, width, 1, 0)
+				b.Font = Enum.Font.SourceSansSemibold
+				b.Text = caption
+				b.TextColor3 = textColor
+				b.TextSize = 12
+				b.Parent = toolbar
+				local c = Instance.new("UICorner")
+				c.CornerRadius = UDim.new(0, 3)
+				c.Parent = b
+				return b
+			end
+
+			local scanButton = makeToolButton("ScanButton", "SCAN GAME", 0, 92)
+			local selectedButton = makeToolButton("InspectSelectionButton", "SELECTION", 98, 92)
+			local clearButton = makeToolButton("ClearChatButton", "CLEAR CHAT", 196, 92)
 
 			local chat = Instance.new("ScrollingFrame")
 			chat.Name = "ChatMessages"
 			chat.Active = true
 			chat.BackgroundColor3 = panelColor
 			chat.BorderSizePixel = 0
-			chat.Position = UDim2.new(0, 8, 0, 38)
-			chat.Size = UDim2.new(1, -16, 1, -92)
+			chat.Position = UDim2.new(0, 8, 0, 80)
+			chat.Size = UDim2.new(1, -16, 1, -132)
 			chat.CanvasSize = UDim2.new(0, 0, 0, 0)
 			chat.ScrollBarThickness = 4
 			chat.ScrollBarImageColor3 = Color3.fromRGB(105,105,105)
@@ -14925,23 +14959,22 @@ Main = (function()
 			local chatCorner = Instance.new("UICorner")
 			chatCorner.CornerRadius = UDim.new(0, 4)
 			chatCorner.Parent = chat
-
 			local messageLayout = Instance.new("UIListLayout")
 			messageLayout.Padding = UDim.new(0, 6)
 			messageLayout.SortOrder = Enum.SortOrder.LayoutOrder
 			messageLayout.Parent = chat
 			local messagePadding = Instance.new("UIPadding")
-			messagePadding.PaddingTop = UDim.new(0, 8)
-			messagePadding.PaddingBottom = UDim.new(0, 8)
-			messagePadding.PaddingLeft = UDim.new(0, 8)
-			messagePadding.PaddingRight = UDim.new(0, 8)
+			messagePadding.PaddingTop = UDim.new(0, 7)
+			messagePadding.PaddingBottom = UDim.new(0, 7)
+			messagePadding.PaddingLeft = UDim.new(0, 7)
+			messagePadding.PaddingRight = UDim.new(0, 7)
 			messagePadding.Parent = chat
 
 			local composer = Instance.new("Frame")
 			composer.Name = "Composer"
 			composer.BackgroundTransparency = 1
-			composer.Position = UDim2.new(0, 8, 1, -46)
-			composer.Size = UDim2.new(1, -16, 0, 38)
+			composer.Position = UDim2.new(0, 8, 1, -44)
+			composer.Size = UDim2.new(1, -16, 0, 36)
 			composer.Parent = content
 
 			local messageBox = Instance.new("TextBox")
@@ -14950,10 +14983,10 @@ Main = (function()
 			messageBox.BorderSizePixel = 0
 			messageBox.ClearTextOnFocus = false
 			messageBox.Font = Enum.Font.SourceSans
-			messageBox.PlaceholderText = "Message..."
+			messageBox.PlaceholderText = "Ask DexBot or type /help..."
 			messageBox.PlaceholderColor3 = Color3.fromRGB(145,145,145)
 			messageBox.Position = UDim2.new(0, 0, 0, 0)
-			messageBox.Size = UDim2.new(1, -76, 1, 0)
+			messageBox.Size = UDim2.new(1, -72, 1, 0)
 			messageBox.Text = ""
 			messageBox.TextColor3 = textColor
 			messageBox.TextSize = 14
@@ -14969,22 +15002,20 @@ Main = (function()
 
 			local sendButton = Instance.new("TextButton")
 			sendButton.Name = "SendButton"
-			sendButton.AutoButtonColor = true
 			sendButton.BackgroundColor3 = Settings.Theme.Button or Color3.fromRGB(65,65,65)
 			sendButton.BorderSizePixel = 0
 			sendButton.Font = Enum.Font.SourceSansSemibold
-			sendButton.Position = UDim2.new(1, -68, 0, 0)
-			sendButton.Size = UDim2.new(0, 68, 1, 0)
-			sendButton.Text = "Send"
+			sendButton.Position = UDim2.new(1, -66, 0, 0)
+			sendButton.Size = UDim2.new(0, 66, 1, 0)
+			sendButton.Text = "SEND"
 			sendButton.TextColor3 = textColor
-			sendButton.TextSize = 14
+			sendButton.TextSize = 13
 			sendButton.Parent = composer
 			local sendCorner = Instance.new("UICorner")
 			sendCorner.CornerRadius = UDim.new(0, 4)
 			sendCorner.Parent = sendButton
 
-			local messageCount = 0
-			local function addMessage(sender, message, isBot)
+			local function addMessage(sender, message, isBot, isCode)
 				messageCount = messageCount + 1
 				local row = Instance.new("Frame")
 				row.Name = "Message_" .. tostring(messageCount)
@@ -14998,8 +15029,8 @@ Main = (function()
 				rowCorner.CornerRadius = UDim.new(0, 4)
 				rowCorner.Parent = row
 				local rowPadding = Instance.new("UIPadding")
-				rowPadding.PaddingTop = UDim.new(0, 5)
-				rowPadding.PaddingBottom = UDim.new(0, 5)
+				rowPadding.PaddingTop = UDim.new(0, 6)
+				rowPadding.PaddingBottom = UDim.new(0, 6)
 				rowPadding.PaddingLeft = UDim.new(0, 8)
 				rowPadding.PaddingRight = UDim.new(0, 8)
 				rowPadding.Parent = row
@@ -15009,13 +15040,37 @@ Main = (function()
 				label.BackgroundTransparency = 1
 				label.Size = UDim2.new(1, 0, 0, 0)
 				label.AutomaticSize = Enum.AutomaticSize.Y
-				label.Font = Enum.Font.SourceSans
+				label.Font = isCode and Enum.Font.Code or Enum.Font.SourceSans
 				label.Text = tostring(sender) .. ": " .. tostring(message)
 				label.TextColor3 = isBot and textColor or Color3.fromRGB(220,220,220)
-				label.TextSize = 14
+				label.TextSize = isCode and 12 or 14
 				label.TextWrapped = true
 				label.TextXAlignment = Enum.TextXAlignment.Left
 				label.Parent = row
+
+				if isCode then
+					local copy = Instance.new("TextButton")
+					copy.Name = "CopyCode"
+					copy.BackgroundColor3 = Color3.fromRGB(72,72,72)
+					copy.BorderSizePixel = 0
+					copy.Size = UDim2.new(0, 76, 0, 23)
+					copy.Position = UDim2.new(0, 0, 1, 5)
+					copy.Font = Enum.Font.SourceSansSemibold
+					copy.Text = "COPY CODE"
+					copy.TextColor3 = textColor
+					copy.TextSize = 11
+					copy.Parent = row
+					row.Size = UDim2.new(1, 0, 0, 0)
+					row.AutomaticSize = Enum.AutomaticSize.Y
+					copy.MouseButton1Click:Connect(function()
+						if lastGeneratedCode and setclipboard then
+							pcall(setclipboard, lastGeneratedCode)
+							copy.Text = "COPIED"
+						else
+							copy.Text = "NO CLIPBOARD"
+						end
+					end)
+				end
 
 				task.defer(function()
 					chat.CanvasSize = UDim2.new(0, 0, 0, messageLayout.AbsoluteContentSize.Y + 18)
@@ -15023,20 +15078,258 @@ Main = (function()
 				end)
 			end
 
+			local function addHistory(role, message)
+				table.insert(history, {Role = role, Text = tostring(message)})
+				if #history > 40 then table.remove(history, 1) end
+			end
+
+			local function getSelectionObjects()
+				local found = {}
+				if selection and type(selection.List) == "table" then
+					for _, node in ipairs(selection.List) do
+						if node and node.Obj then table.insert(found, node.Obj) end
+					end
+				end
+				return found
+			end
+
+			local function describeInstance(obj)
+				local lines = {}
+				local okPath, path = pcall(function() return obj:GetFullName() end)
+				table.insert(lines, "Name: " .. tostring(obj.Name))
+				table.insert(lines, "Class: " .. tostring(obj.ClassName))
+				table.insert(lines, "Path: " .. (okPath and path or "(path unavailable)"))
+				table.insert(lines, "Children: " .. tostring(#obj:GetChildren()))
+				if obj:IsA("BasePart") then
+					table.insert(lines, "Position: " .. tostring(obj.Position))
+					table.insert(lines, "Size: " .. tostring(obj.Size))
+					table.insert(lines, "Anchored: " .. tostring(obj.Anchored))
+					table.insert(lines, "CanCollide: " .. tostring(obj.CanCollide))
+				elseif obj:IsA("ValueBase") then
+					table.insert(lines, "Value: " .. tostring(obj.Value))
+				elseif obj:IsA("Humanoid") then
+					table.insert(lines, "Health: " .. tostring(obj.Health))
+					table.insert(lines, "WalkSpeed: " .. tostring(obj.WalkSpeed))
+				end
+				return table.concat(lines, "\n")
+			end
+
+			local function scanGame()
+				local counts = {}
+				local samples = {}
+				local total = 0
+				local roots = {workspace, game:GetService("ReplicatedStorage"), game:GetService("Players"), game:GetService("Lighting")}
+				for _, root in ipairs(roots) do
+					local ok, descendants = pcall(function() return root:GetDescendants() end)
+					if ok then
+						for _, obj in ipairs(descendants) do
+							total = total + 1
+							counts[obj.ClassName] = (counts[obj.ClassName] or 0) + 1
+							if #samples < 28 then
+								table.insert(samples, obj:GetFullName() .. " [" .. obj.ClassName .. "]")
+							end
+						end
+					end
+				end
+				scanCache = samples
+				scanTime = os.clock()
+				local classLines = {}
+				for className, count in pairs(counts) do
+					table.insert(classLines, {Name = className, Count = count})
+				end
+				table.sort(classLines, function(a,b) return a.Count > b.Count end)
+				local output = {"Local game scan complete.", "Instances checked: " .. tostring(total), "Most common classes:"}
+				for i = 1, math.min(8, #classLines) do
+					table.insert(output, "• " .. classLines[i].Name .. ": " .. tostring(classLines[i].Count))
+				end
+				table.insert(output, "Example paths:")
+				for _, sample in ipairs(samples) do table.insert(output, "• " .. sample) end
+				table.insert(output, "Scan is read-only; nothing was changed.")
+				return table.concat(output, "\n")
+			end
+
+			local function findInstances(term)
+				term = string.lower(term or "")
+				if term == "" then return "Usage: /find part of an object name" end
+				local matches = {}
+				local ok, descendants = pcall(function() return game:GetDescendants() end)
+				if not ok then return "I couldn't read the local instance tree." end
+				for _, obj in ipairs(descendants) do
+					if string.find(string.lower(obj.Name), term, 1, true) then
+						table.insert(matches, obj:GetFullName() .. " [" .. obj.ClassName .. "]")
+						if #matches >= 35 then break end
+					end
+				end
+				if #matches == 0 then return "No matching instance names found for: " .. term end
+				return "Matches (up to 35):\n" .. table.concat(matches, "\n")
+			end
+
+			local function generateCode(prompt)
+				local p = string.lower(prompt)
+				local code, explanation
+				if string.find(p, "touch", 1, true) and (string.find(p, "part", 1, true) or string.find(p, "hit", 1, true)) then
+					code = [[-- Put this Script inside the Part.
+local part = script.Parent
+local debounce = {}
+
+part.Touched:Connect(function(hit)
+	local character = hit:FindFirstAncestorOfClass("Model")
+	local player = character and game:GetService("Players"):GetPlayerFromCharacter(character)
+	if not player or debounce[player] then return end
+
+	debounce[player] = true
+	print(player.Name .. " touched " .. part.Name)
+	task.delay(1, function()
+		debounce[player] = nil
+	end)
+end)]]
+					explanation = "A server Script for a Part touch event, with a per-player debounce."
+				elseif string.find(p, "click", 1, true) and string.find(p, "part", 1, true) then
+					code = [[-- Put this Script inside the Part.
+local part = script.Parent
+local clickDetector = part:FindFirstChildOfClass("ClickDetector")
+
+if not clickDetector then
+	clickDetector = Instance.new("ClickDetector")
+	clickDetector.MaxActivationDistance = 32
+	clickDetector.Parent = part
+end
+
+clickDetector.MouseClick:Connect(function(player)
+	print(player.Name .. " clicked " .. part.Name)
+end)]]
+					explanation = "Adds a ClickDetector if needed, then handles clicks on the part."
+				elseif string.find(p, "leaderstat", 1, true) or string.find(p, "leaderboard", 1, true) then
+					code = [[-- Put this Script in ServerScriptService.
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	leaderstats.Parent = player
+
+	local score = Instance.new("IntValue")
+	score.Name = "Score"
+	score.Value = 0
+	score.Parent = leaderstats
+end)]]
+					explanation = "Creates a Score value on the Roblox player leaderboard."
+				elseif string.find(p, "gui", 1, true) and (string.find(p, "button", 1, true) or string.find(p, "toggle", 1, true)) then
+					code = [[-- LocalScript inside a ScreenGui.
+local screenGui = script.Parent
+local button = screenGui:WaitForChild("TextButton")
+local panel = screenGui:WaitForChild("Frame")
+
+panel.Visible = false
+button.Activated:Connect(function()
+	panel.Visible = not panel.Visible
+end)]]
+					explanation = "A mobile-friendly LocalScript that toggles a Frame with a TextButton."
+				elseif string.find(p, "walkspeed", 1, true) or string.find(p, "walk speed", 1, true) then
+					code = [[-- LocalScript example for your own experience.
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
+local function setupCharacter(character)
+	local humanoid = character:WaitForChild("Humanoid")
+	humanoid.WalkSpeed = 16
+end
+
+if player.Character then setupCharacter(player.Character) end
+player.CharacterAdded:Connect(setupCharacter)]]
+					explanation = "A basic character setup example. Change the value 16 to the speed your experience should use."
+				else
+					return nil, "I don't have a matching offline template for that request yet.\nTry describing one of these: a Part touch event, a Part click event, leaderstats, a GUI button toggle, or WalkSpeed. You can also use /scan, /selection and /find NAME to inspect the current game."
+				end
+				return code, explanation
+			end
+
+			local function replyTo(message)
+				local trimmed = message:gsub("^%s+", ""):gsub("%s+$", "")
+				local lower = string.lower(trimmed)
+				if lower == "/help" or lower == "help" then
+					return "OFFLINE COMMANDS\n/scan - inspect local game instance counts and sample paths\n/selection - describe objects selected in Explorer\n/find NAME - search instance names\n\nCODE TEMPLATES\nAsk for a Part touch event, Part click event, leaderstats, GUI button toggle, or WalkSpeed example.\n\nThis is a local rule-based helper, not a generative language model. It does not upload anything."
+				elseif lower == "/scan" or lower == "scan game" then
+					return scanGame()
+				elseif lower == "/selection" or lower == "inspect selection" then
+					local selected = getSelectionObjects()
+					if #selected == 0 then return "Nothing is selected in Dex Explorer. Select one or more objects, then press SELECTION." end
+					local output = {"Selected objects: " .. tostring(#selected)}
+					for i = 1, math.min(8, #selected) do
+						table.insert(output, "\n[" .. tostring(i) .. "]\n" .. describeInstance(selected[i]))
+					end
+					if #selected > 8 then table.insert(output, "\nOnly the first 8 selections are shown.") end
+					return table.concat(output, "\n")
+				elseif string.sub(lower, 1, 5) == "/find" then
+					return findInstances(trimmed:sub(6):gsub("^%s+", ""))
+				elseif lower == "hi" or lower == "hello" or lower == "hey" then
+					return "Hi. I'm running in offline mode. Type /help to see what I can inspect and generate."
+				elseif string.find(lower, "scan", 1, true) and string.find(lower, "game", 1, true) then
+					return scanGame()
+				elseif string.find(lower, "selected", 1, true) or string.find(lower, "selection", 1, true) then
+					local selected = getSelectionObjects()
+					if #selected == 0 then return "No Explorer objects are selected. Select an object and ask me to inspect the selection." end
+					local output = {"I can see " .. tostring(#selected) .. " selected object(s)."}
+					for i = 1, math.min(6, #selected) do table.insert(output, "\n" .. describeInstance(selected[i])) end
+					return table.concat(output, "\n")
+				else
+					local code, explanation = generateCode(trimmed)
+					if code then
+						lastGeneratedCode = code
+						addMessage("DexBot", explanation .. "\n\n" .. code, true, true)
+						return nil
+					end
+					return explanation
+				end
+			end
+
 			local function sendMessage()
 				local message = messageBox.Text
 				if message:gsub("%s", "") == "" then return end
 				messageBox.Text = ""
-				addMessage("You", message, false)
-				
+				addMessage("You", message, false, false)
+				addHistory("user", message)
+				local ok, response = pcall(replyTo, message)
+				if ok then
+					if response then
+						addMessage("DexBot", response, true, false)
+						addHistory("assistant", response)
+					end
+				else
+					addMessage("DexBot", "I hit a local error while processing that request: " .. tostring(response), true, false)
+				end
 			end
 
+			scanButton.MouseButton1Click:Connect(function()
+				addMessage("DexBot", scanGame(), true, false)
+			end)
+			selectedButton.MouseButton1Click:Connect(function()
+				local selected = getSelectionObjects()
+				if #selected == 0 then
+					addMessage("DexBot", "Nothing is selected in Dex Explorer.", true, false)
+				else
+					local output = {"Selected objects: " .. tostring(#selected)}
+					for i = 1, math.min(8, #selected) do
+						table.insert(output, "\n[" .. tostring(i) .. "]\n" .. describeInstance(selected[i]))
+					end
+					addMessage("DexBot", table.concat(output, "\n"), true, false)
+				end
+			end)
+			clearButton.MouseButton1Click:Connect(function()
+				for _, child in ipairs(chat:GetChildren()) do
+					if child:IsA("Frame") then child:Destroy() end
+				end
+				messageCount = 0
+				chat.CanvasSize = UDim2.new(0,0,0,0)
+				history = {}
+				addMessage("DexBot", "Chat cleared. Local scan cache and current game are unchanged.", true, false)
+			end)
 			sendButton.MouseButton1Click:Connect(sendMessage)
 			messageBox.FocusLost:Connect(function(enterPressed)
 				if enterPressed then sendMessage() end
 			end)
 
-			addMessage("DexBot", "Hi.", true)
+			addMessage("DexBot", "Hi. I'm the offline DexBot helper. I can inspect the local game and produce a few built-in Lua templates. Type /help to see the commands. I am rule-based, not a full AI model.", true, false)
 			return window
 		end
 
