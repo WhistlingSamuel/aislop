@@ -6879,15 +6879,9 @@ local function main()
 				local keycode = input.KeyCode
 				
 				local function setupMove(key,func)
-					local endCon,finished
-					endCon = service.UserInputService.InputEnded:Connect(function(input)
-						if input.KeyCode ~= key then return end
-						endCon:Disconnect()
-						finished = true
-					end)
+					-- Let each key press produce one editor action. The old manual
+					-- repeat loop duplicated Roblox's own key-repeat events.
 					func()
-					Lib.FastWait(0.5)
-					while not finished do func() Lib.FastWait(0.03) end
 				end
 				
 				if keycode == keycodes.Down then
@@ -14841,7 +14835,7 @@ Main = (function()
 			end		
 		end)
 		
-		-- DexBot chat window (UI placeholder; response logic can be added later)
+		-- DexBot chat window
 		local function createDexBotWindow()
 			local window = Lib.Window.new()
 			window:SetTitle("DexBot")
@@ -14862,7 +14856,7 @@ Main = (function()
 			heading.Position = UDim2.new(0, 10, 0, 8)
 			heading.Size = UDim2.new(1, -20, 0, 22)
 			heading.Font = Enum.Font.SourceSansSemibold
-			heading.Text = "DEXBOT CHAT"
+			heading.Text = "DexBot"
 			heading.TextColor3 = textColor
 			heading.TextSize = 16
 			heading.TextXAlignment = Enum.TextXAlignment.Left
@@ -14874,7 +14868,7 @@ Main = (function()
 			subtitle.Position = UDim2.new(0, 10, 0, 29)
 			subtitle.Size = UDim2.new(1, -20, 0, 18)
 			subtitle.Font = Enum.Font.SourceSans
-			subtitle.Text = "Chat interface preview"
+			subtitle.Text = ""
 			subtitle.TextColor3 = Color3.fromRGB(155,155,155)
 			subtitle.TextSize = 12
 			subtitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -14885,8 +14879,8 @@ Main = (function()
 			chat.Active = true
 			chat.BackgroundColor3 = panelColor
 			chat.BorderSizePixel = 0
-			chat.Position = UDim2.new(0, 8, 0, 54)
-			chat.Size = UDim2.new(1, -16, 1, -108)
+			chat.Position = UDim2.new(0, 8, 0, 38)
+			chat.Size = UDim2.new(1, -16, 1, -92)
 			chat.CanvasSize = UDim2.new(0, 0, 0, 0)
 			chat.ScrollBarThickness = 4
 			chat.ScrollBarImageColor3 = Color3.fromRGB(105,105,105)
@@ -14919,7 +14913,7 @@ Main = (function()
 			messageBox.BorderSizePixel = 0
 			messageBox.ClearTextOnFocus = false
 			messageBox.Font = Enum.Font.SourceSans
-			messageBox.PlaceholderText = "Message DexBot..."
+			messageBox.PlaceholderText = "Message..."
 			messageBox.PlaceholderColor3 = Color3.fromRGB(145,145,145)
 			messageBox.Position = UDim2.new(0, 0, 0, 0)
 			messageBox.Size = UDim2.new(1, -76, 1, 0)
@@ -14997,7 +14991,7 @@ Main = (function()
 				if message:gsub("%s", "") == "" then return end
 				messageBox.Text = ""
 				addMessage("You", message, false)
-				addMessage("DexBot", "The chat interface is ready. A response system can be connected here later.", true)
+				
 			end
 
 			sendButton.MouseButton1Click:Connect(sendMessage)
@@ -15005,7 +14999,7 @@ Main = (function()
 				if enterPressed then sendMessage() end
 			end)
 
-			addMessage("DexBot", "Welcome. This is the first DexBot chat window. The chat UI works; its actual AI response system can be added later.", true)
+			addMessage("DexBot", "Hi.", true)
 			return window
 		end
 
@@ -15013,7 +15007,7 @@ Main = (function()
 
 		-- Create Main Apps
 		-- DexBot is deliberately first so it is visible without scrolling the app list.
-		Main.CreateApp({Name = "DexBot", Icon = "rbxassetid://77569401231022", Window = dexBotWindow})
+		Main.CreateApp({Name = "DexBot", Icon = "rbxassetid://79279955142095", Window = dexBotWindow})
 		Main.CreateApp({Name = "Explorer", IconMap = Main.LargeIcons, Icon = "Explorer", Open = true, Window = Explorer.Window})
 		
 		Main.CreateApp({Name = "Properties", IconMap = Main.LargeIcons, Icon = "Properties", Open = true, Window = Properties.Window})
