@@ -15015,7 +15015,7 @@ Main = (function()
 			sendCorner.CornerRadius = UDim.new(0, 4)
 			sendCorner.Parent = sendButton
 
-			local function addMessage(sender, message, isBot, isCode)
+			local function addMessage(sender, message, isBot, isCode, codeText)
 				messageCount = messageCount + 1
 				local row = Instance.new("Frame")
 				row.Name = "Message_" .. tostring(messageCount)
@@ -15063,8 +15063,8 @@ Main = (function()
 					row.Size = UDim2.new(1, 0, 0, 0)
 					row.AutomaticSize = Enum.AutomaticSize.Y
 					copy.MouseButton1Click:Connect(function()
-						if lastGeneratedCode and setclipboard then
-							pcall(setclipboard, lastGeneratedCode)
+						if (codeText or lastGeneratedCode) and setclipboard then
+							pcall(setclipboard, codeText or lastGeneratedCode)
 							copy.Text = "COPIED"
 						else
 							copy.Text = "NO CLIPBOARD"
@@ -15248,9 +15248,17 @@ player.CharacterAdded:Connect(setupCharacter)]]
 				local trimmed = message:gsub("^%s+", ""):gsub("%s+$", "")
 				local lower = string.lower(trimmed)
 				if lower == "/help" or lower == "help" then
-					return "OFFLINE COMMANDS\n/scan - inspect local game instance counts and sample paths\n/selection - describe objects selected in Explorer\n/find NAME - search instance names\n\nCODE TEMPLATES\nAsk for a Part touch event, Part click event, leaderstats, GUI button toggle, or WalkSpeed example.\n\nThis is a local rule-based helper, not a generative language model. It does not upload anything."
+					return "OFFLINE COMMANDS\n/scan - inspect local game instance counts and sample paths\n/selection - describe objects selected in Explorer\n/find NAME - search instance names\n/history - show recent messages from this session\n\nCODE TEMPLATES\nAsk for a Part touch event, Part click event, leaderstats, GUI button toggle, or WalkSpeed example.\n\nThis is a local rule-based helper, not a generative language model. It does not upload anything."
 				elseif lower == "/scan" or lower == "scan game" then
 					return scanGame()
+				elseif lower == "/history" then
+					local output = {"Recent session messages:"}
+					local first = math.max(1, #history - 11)
+					for i = first, #history do
+						local item = history[i]
+						table.insert(output, tostring(item.Role) .. ": " .. tostring(item.Text):sub(1, 500))
+					end
+					return table.concat(output, "\n")
 				elseif lower == "/selection" or lower == "inspect selection" then
 					local selected = getSelectionObjects()
 					if #selected == 0 then return "Nothing is selected in Dex Explorer. Select one or more objects, then press SELECTION." end
@@ -15276,7 +15284,7 @@ player.CharacterAdded:Connect(setupCharacter)]]
 					local code, explanation = generateCode(trimmed)
 					if code then
 						lastGeneratedCode = code
-						addMessage("DexBot", explanation .. "\n\n" .. code, true, true)
+						addMessage("DexBot", explanation .. "\n\n" .. code, true, true, code)
 						return nil
 					end
 					return explanation
