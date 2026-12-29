@@ -15012,6 +15012,8 @@ Main = (function()
 		local dexBotWindow = createDexBotWindow()
 
 		-- Create Main Apps
+		-- DexBot is deliberately first so it is visible without scrolling the app list.
+		Main.CreateApp({Name = "DexBot", Icon = "rbxassetid://77569401231022", Window = dexBotWindow})
 		Main.CreateApp({Name = "Explorer", IconMap = Main.LargeIcons, Icon = "Explorer", Open = true, Window = Explorer.Window})
 		
 		Main.CreateApp({Name = "Properties", IconMap = Main.LargeIcons, Icon = "Properties", Open = true, Window = Properties.Window})
@@ -15044,7 +15046,6 @@ Main = (function()
 			Main.CreateApp({Name = loadedplugin.PluginData.FriendlyName, IconMap = Explorer.ClassIcons, Icon = "Attachment", Window = loadedplugin.Window})
 		end
 
-		Main.CreateApp({Name = "DexBot", Icon = "rbxassetid://77569401231022", Window = dexBotWindow})
 		
 		Lib.ShowGui(gui)
 	end
