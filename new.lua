@@ -6661,8 +6661,10 @@ local function main()
 		
 		local function setupEditBox(obj)
 			local editBox = obj.GuiElems.EditBox
+			obj.EditBoxCaptureText = ""
 			
 			editBox.Focused:Connect(function()
+				obj.EditBoxCaptureText = editBox.Text or ""
 				obj:ConnectEditBoxEvent()
 				obj.Editing = true
 			end)
@@ -6670,13 +6672,44 @@ local function main()
 			editBox.FocusLost:Connect(function()
 				obj:DisconnectEditBoxEvent()
 				obj.Editing = false
+				obj.EditBoxCaptureText = ""
+				obj.EditBoxCopying = true
+				editBox.Text = ""
+				obj.EditBoxCopying = false
 			end)
 			
 			editBox:GetPropertyChangedSignal("Text"):Connect(function()
-				local text = editBox.Text
-				if #text == 0 or obj.EditBoxCopying then return end
-				editBox.Text = ""
-				obj:AppendText(text)
+				local currentText = editBox.Text or ""
+				if obj.EditBoxCopying then
+					obj.EditBoxCaptureText = currentText
+					return
+				end
+				
+				local previousText = obj.EditBoxCaptureText or ""
+				if currentText == previousText then return end
+				
+				-- Keep the TextBox buffer intact while typing. Clearing it on
+				-- every Text change interrupts mobile keyboards and text composition.
+				-- Only forward the newly inserted portion to the custom editor.
+				local prefix = 0
+				local maxPrefix = math.min(#previousText, #currentText)
+				while prefix < maxPrefix and previousText:sub(prefix + 1, prefix + 1) == currentText:sub(prefix + 1, prefix + 1) do
+					prefix = prefix + 1
+				end
+				
+				local suffix = 0
+				local maxSuffix = math.min(#previousText - prefix, #currentText - prefix)
+				while suffix < maxSuffix
+					and previousText:sub(#previousText - suffix, #previousText - suffix) == currentText:sub(#currentText - suffix, #currentText - suffix) do
+					suffix = suffix + 1
+				end
+				
+				local insertedText = currentText:sub(prefix + 1, #currentText - suffix)
+				obj.EditBoxCaptureText = currentText
+				
+				if insertedText ~= "" then
+					obj:AppendText(insertedText)
+				end
 			end)
 		end
 		
@@ -6862,6 +6895,7 @@ local function main()
 			
 			self.EditBoxCopying = true
 			editBox.Text = text
+			self.EditBoxCaptureText = text
 			editBox.SelectionStart = 1
 			editBox.CursorPosition = #editBox.Text + 1
 			self.EditBoxCopying = false
@@ -7104,7 +7138,10 @@ local function main()
 			
 			if on then
 				if self.Editable then
+					self.EditBoxCopying = true
 					self.GuiElems.EditBox.Text = ""
+					self.EditBoxCaptureText = ""
+					self.EditBoxCopying = false
 					self.GuiElems.EditBox:CaptureFocus()
 				end
 			else
