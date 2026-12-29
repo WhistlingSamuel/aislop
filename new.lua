@@ -14841,6 +14841,176 @@ Main = (function()
 			end		
 		end)
 		
+		-- DexBot chat window (UI placeholder; response logic can be added later)
+		local function createDexBotWindow()
+			local window = Lib.Window.new()
+			window:SetTitle("DexBot")
+			window:SetSize(390, 360)
+			window.GuiElems.Main.Position = UDim2.new(0.5, -195, 0.5, -180)
+			window.MinX = 280
+			window.MinY = 240
+
+			local content = window.ContentPane
+			local background = content.BackgroundColor3
+			local textColor = Settings.Theme.Text or Color3.fromRGB(235,235,235)
+			local panelColor = Settings.Theme.Main1 or Color3.fromRGB(42,42,42)
+			local inputColor = Settings.Theme.Menu or Color3.fromRGB(35,35,35)
+
+			local heading = Instance.new("TextLabel")
+			heading.Name = "DexBotHeading"
+			heading.BackgroundTransparency = 1
+			heading.Position = UDim2.new(0, 10, 0, 8)
+			heading.Size = UDim2.new(1, -20, 0, 22)
+			heading.Font = Enum.Font.SourceSansSemibold
+			heading.Text = "DEXBOT CHAT"
+			heading.TextColor3 = textColor
+			heading.TextSize = 16
+			heading.TextXAlignment = Enum.TextXAlignment.Left
+			heading.Parent = content
+
+			local subtitle = Instance.new("TextLabel")
+			subtitle.Name = "DexBotSubtitle"
+			subtitle.BackgroundTransparency = 1
+			subtitle.Position = UDim2.new(0, 10, 0, 29)
+			subtitle.Size = UDim2.new(1, -20, 0, 18)
+			subtitle.Font = Enum.Font.SourceSans
+			subtitle.Text = "Chat interface preview"
+			subtitle.TextColor3 = Color3.fromRGB(155,155,155)
+			subtitle.TextSize = 12
+			subtitle.TextXAlignment = Enum.TextXAlignment.Left
+			subtitle.Parent = content
+
+			local chat = Instance.new("ScrollingFrame")
+			chat.Name = "ChatMessages"
+			chat.Active = true
+			chat.BackgroundColor3 = panelColor
+			chat.BorderSizePixel = 0
+			chat.Position = UDim2.new(0, 8, 0, 54)
+			chat.Size = UDim2.new(1, -16, 1, -108)
+			chat.CanvasSize = UDim2.new(0, 0, 0, 0)
+			chat.ScrollBarThickness = 4
+			chat.ScrollBarImageColor3 = Color3.fromRGB(105,105,105)
+			chat.Parent = content
+			local chatCorner = Instance.new("UICorner")
+			chatCorner.CornerRadius = UDim.new(0, 4)
+			chatCorner.Parent = chat
+
+			local messageLayout = Instance.new("UIListLayout")
+			messageLayout.Padding = UDim.new(0, 6)
+			messageLayout.SortOrder = Enum.SortOrder.LayoutOrder
+			messageLayout.Parent = chat
+			local messagePadding = Instance.new("UIPadding")
+			messagePadding.PaddingTop = UDim.new(0, 8)
+			messagePadding.PaddingBottom = UDim.new(0, 8)
+			messagePadding.PaddingLeft = UDim.new(0, 8)
+			messagePadding.PaddingRight = UDim.new(0, 8)
+			messagePadding.Parent = chat
+
+			local composer = Instance.new("Frame")
+			composer.Name = "Composer"
+			composer.BackgroundTransparency = 1
+			composer.Position = UDim2.new(0, 8, 1, -46)
+			composer.Size = UDim2.new(1, -16, 0, 38)
+			composer.Parent = content
+
+			local messageBox = Instance.new("TextBox")
+			messageBox.Name = "MessageInput"
+			messageBox.BackgroundColor3 = inputColor
+			messageBox.BorderSizePixel = 0
+			messageBox.ClearTextOnFocus = false
+			messageBox.Font = Enum.Font.SourceSans
+			messageBox.PlaceholderText = "Message DexBot..."
+			messageBox.PlaceholderColor3 = Color3.fromRGB(145,145,145)
+			messageBox.Position = UDim2.new(0, 0, 0, 0)
+			messageBox.Size = UDim2.new(1, -76, 1, 0)
+			messageBox.Text = ""
+			messageBox.TextColor3 = textColor
+			messageBox.TextSize = 14
+			messageBox.TextXAlignment = Enum.TextXAlignment.Left
+			messageBox.Parent = composer
+			local inputPadding = Instance.new("UIPadding")
+			inputPadding.PaddingLeft = UDim.new(0, 9)
+			inputPadding.PaddingRight = UDim.new(0, 7)
+			inputPadding.Parent = messageBox
+			local inputCorner = Instance.new("UICorner")
+			inputCorner.CornerRadius = UDim.new(0, 4)
+			inputCorner.Parent = messageBox
+
+			local sendButton = Instance.new("TextButton")
+			sendButton.Name = "SendButton"
+			sendButton.AutoButtonColor = true
+			sendButton.BackgroundColor3 = Settings.Theme.Button or Color3.fromRGB(65,65,65)
+			sendButton.BorderSizePixel = 0
+			sendButton.Font = Enum.Font.SourceSansSemibold
+			sendButton.Position = UDim2.new(1, -68, 0, 0)
+			sendButton.Size = UDim2.new(0, 68, 1, 0)
+			sendButton.Text = "Send"
+			sendButton.TextColor3 = textColor
+			sendButton.TextSize = 14
+			sendButton.Parent = composer
+			local sendCorner = Instance.new("UICorner")
+			sendCorner.CornerRadius = UDim.new(0, 4)
+			sendCorner.Parent = sendButton
+
+			local messageCount = 0
+			local function addMessage(sender, message, isBot)
+				messageCount = messageCount + 1
+				local row = Instance.new("Frame")
+				row.Name = "Message_" .. tostring(messageCount)
+				row.BackgroundColor3 = isBot and Color3.fromRGB(48,48,48) or Color3.fromRGB(58,58,58)
+				row.BorderSizePixel = 0
+				row.Size = UDim2.new(1, 0, 0, 0)
+				row.AutomaticSize = Enum.AutomaticSize.Y
+				row.LayoutOrder = messageCount
+				row.Parent = chat
+				local rowCorner = Instance.new("UICorner")
+				rowCorner.CornerRadius = UDim.new(0, 4)
+				rowCorner.Parent = row
+				local rowPadding = Instance.new("UIPadding")
+				rowPadding.PaddingTop = UDim.new(0, 5)
+				rowPadding.PaddingBottom = UDim.new(0, 5)
+				rowPadding.PaddingLeft = UDim.new(0, 8)
+				rowPadding.PaddingRight = UDim.new(0, 8)
+				rowPadding.Parent = row
+
+				local label = Instance.new("TextLabel")
+				label.Name = "MessageText"
+				label.BackgroundTransparency = 1
+				label.Size = UDim2.new(1, 0, 0, 0)
+				label.AutomaticSize = Enum.AutomaticSize.Y
+				label.Font = Enum.Font.SourceSans
+				label.Text = tostring(sender) .. ": " .. tostring(message)
+				label.TextColor3 = isBot and textColor or Color3.fromRGB(220,220,220)
+				label.TextSize = 14
+				label.TextWrapped = true
+				label.TextXAlignment = Enum.TextXAlignment.Left
+				label.Parent = row
+
+				task.defer(function()
+					chat.CanvasSize = UDim2.new(0, 0, 0, messageLayout.AbsoluteContentSize.Y + 18)
+					chat.CanvasPosition = Vector2.new(0, math.max(0, chat.CanvasSize.Y.Offset - chat.AbsoluteSize.Y))
+				end)
+			end
+
+			local function sendMessage()
+				local message = messageBox.Text
+				if message:gsub("%s", "") == "" then return end
+				messageBox.Text = ""
+				addMessage("You", message, false)
+				addMessage("DexBot", "The chat interface is ready. A response system can be connected here later.", true)
+			end
+
+			sendButton.MouseButton1Click:Connect(sendMessage)
+			messageBox.FocusLost:Connect(function(enterPressed)
+				if enterPressed then sendMessage() end
+			end)
+
+			addMessage("DexBot", "Welcome. This is the first DexBot chat window. The chat UI works; its actual AI response system can be added later.", true)
+			return window
+		end
+
+		local dexBotWindow = createDexBotWindow()
+
 		-- Create Main Apps
 		Main.CreateApp({Name = "Explorer", IconMap = Main.LargeIcons, Icon = "Explorer", Open = true, Window = Explorer.Window})
 		
