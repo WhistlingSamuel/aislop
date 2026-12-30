@@ -15371,9 +15371,225 @@ player.CharacterAdded:Connect(setupCharacter)]]
 
 		local dexBotWindow = createDexBotWindow()
 
+		-- DexFetch: search live instances and jump to the selected result.
+		local function createDexFetchWindow()
+			local window = Lib.Window.new()
+			window:SetTitle("DexFetch")
+			window:SetSize(420, 390)
+			window.GuiElems.Main.Position = UDim2.new(0.5, -210, 0.5, -195)
+			window.MinX = 300
+			window.MinY = 250
+
+			local content = window.ContentPane
+			local textColor = Settings.Theme.Text or Color3.fromRGB(235,235,235)
+			local inputColor = Settings.Theme.Menu or Color3.fromRGB(35,35,35)
+
+			local heading = Instance.new("TextLabel")
+			heading.BackgroundTransparency = 1
+			heading.Position = UDim2.new(0, 10, 0, 8)
+			heading.Size = UDim2.new(1, -20, 0, 22)
+			heading.Font = Enum.Font.SourceSansSemibold
+			heading.Text = "DexFetch"
+			heading.TextColor3 = textColor
+			heading.TextSize = 16
+			heading.TextXAlignment = Enum.TextXAlignment.Left
+			heading.Parent = content
+
+			local searchBox = Instance.new("TextBox")
+			searchBox.Name = "DexFetchSearch"
+			searchBox.BackgroundColor3 = inputColor
+			searchBox.BorderSizePixel = 0
+			searchBox.ClearTextOnFocus = false
+			searchBox.Position = UDim2.new(0, 8, 0, 36)
+			searchBox.Size = UDim2.new(1, -82, 0, 32)
+			searchBox.Font = Enum.Font.SourceSans
+			searchBox.PlaceholderText = "Search anything..."
+			searchBox.PlaceholderColor3 = Color3.fromRGB(145,145,145)
+			searchBox.Text = ""
+			searchBox.TextColor3 = textColor
+			searchBox.TextSize = 14
+			searchBox.TextXAlignment = Enum.TextXAlignment.Left
+			searchBox.Parent = content
+			local searchPadding = Instance.new("UIPadding")
+			searchPadding.PaddingLeft = UDim.new(0, 8)
+			searchPadding.Parent = searchBox
+
+			local searchButton = Instance.new("TextButton")
+			searchButton.Name = "SearchButton"
+			searchButton.BackgroundColor3 = Settings.Theme.Button or Color3.fromRGB(65,65,65)
+			searchButton.BorderSizePixel = 0
+			searchButton.Position = UDim2.new(1, -68, 0, 36)
+			searchButton.Size = UDim2.new(0, 60, 0, 32)
+			searchButton.Font = Enum.Font.SourceSansSemibold
+			searchButton.Text = "FIND"
+			searchButton.TextColor3 = textColor
+			searchButton.TextSize = 13
+			searchButton.Parent = content
+
+			local status = Instance.new("TextLabel")
+			status.BackgroundTransparency = 1
+			status.Position = UDim2.new(0, 10, 0, 72)
+			status.Size = UDim2.new(1, -20, 0, 20)
+			status.Font = Enum.Font.SourceSans
+			status.Text = "Searches names, classes and full instance paths."
+			status.TextColor3 = Color3.fromRGB(155,155,155)
+			status.TextSize = 11
+			status.TextXAlignment = Enum.TextXAlignment.Left
+			status.Parent = content
+
+			local results = Instance.new("ScrollingFrame")
+			results.Name = "DexFetchResults"
+			results.Active = true
+			results.BackgroundColor3 = Color3.fromRGB(39,39,39)
+			results.BorderSizePixel = 0
+			results.Position = UDim2.new(0, 8, 0, 96)
+			results.Size = UDim2.new(1, -16, 1, -104)
+			results.CanvasSize = UDim2.new(0,0,0,0)
+			results.ScrollBarThickness = 4
+			results.Parent = content
+
+			local layout = Instance.new("UIListLayout")
+			layout.Padding = UDim.new(0, 3)
+			layout.SortOrder = Enum.SortOrder.LayoutOrder
+			layout.Parent = results
+			local padding = Instance.new("UIPadding")
+			padding.PaddingTop = UDim.new(0, 5)
+			padding.PaddingBottom = UDim.new(0, 5)
+			padding.PaddingLeft = UDim.new(0, 5)
+			padding.PaddingRight = UDim.new(0, 5)
+			padding.Parent = results
+
+			local function clearResults()
+				for _, child in ipairs(results:GetChildren()) do
+					if child:IsA("TextButton") or child:IsA("TextLabel") then
+						child:Destroy()
+					end
+				end
+				results.CanvasPosition = Vector2.new(0,0)
+				results.CanvasSize = UDim2.new(0,0,0,0)
+			end
+
+			local function openResult(obj)
+				if not obj or not obj.Parent then
+					status.Text = "That instance is no longer available."
+					return
+				end
+				local node = nodes[obj]
+				if node then
+					selection:Set(node)
+					Explorer.ViewNode(node)
+					Explorer.ViewObj(obj)
+				end
+				if obj:IsA("LuaSourceContainer") then
+					local ok = pcall(function()
+						ScriptViewer.ViewScript(obj)
+					end)
+					if not ok then
+						status.Text = "Found the script, but ScriptViewer could not open it."
+					end
+				else
+					status.Text = "Selected in Explorer: " .. obj:GetFullName()
+					if Explorer.Window then Explorer.Window:Show() end
+				end
+			end
+
+			local function runSearch()
+				local query = string.lower((searchBox.Text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+				clearResults()
+				if query == "" then
+					status.Text = "Type a name, class or part of a path."
+					return
+				end
+				status.Text = "Searching the game..."
+				local matches = {}
+				local seen = {}
+				local ok, descendants = pcall(function() return game:GetDescendants() end)
+				if ok then
+					for _, obj in ipairs(descendants) do
+						local fullName = ""
+						pcall(function() fullName = obj:GetFullName() end)
+						local haystack = string.lower(tostring(obj.Name) .. " " .. tostring(obj.ClassName) .. " " .. fullName)
+						if string.find(haystack, query, 1, true) and not seen[obj] then
+							seen[obj] = true
+							table.insert(matches, obj)
+						end
+					end
+				end
+				if env.getnilinstances then
+					local nilOk, nilList = pcall(env.getnilinstances)
+					if nilOk and type(nilList) == "table" then
+						for _, obj in ipairs(nilList) do
+							if typeof(obj) == "Instance" and not seen[obj] then
+								local fullName = ""
+								pcall(function() fullName = obj:GetFullName() end)
+								local haystack = string.lower(tostring(obj.Name) .. " " .. tostring(obj.ClassName) .. " " .. fullName)
+								if string.find(haystack, query, 1, true) then
+									seen[obj] = true
+									table.insert(matches, obj)
+								end
+							end
+						end
+					end
+				end
+				table.sort(matches, function(a,b)
+					local an, bn = string.lower(a.Name), string.lower(b.Name)
+					if an == bn then return a.ClassName < b.ClassName end
+					return an < bn
+				end)
+				local total = #matches
+				local shown = math.min(total, 150)
+				for i = 1, shown do
+					local obj = matches[i]
+					local path = ""
+					pcall(function() path = obj:GetFullName() end)
+					local button = Instance.new("TextButton")
+					button.Name = "Result_" .. tostring(i)
+					button.BackgroundColor3 = Color3.fromRGB(54,54,54)
+					button.BorderSizePixel = 0
+					button.Size = UDim2.new(1, -2, 0, 43)
+					button.Font = Enum.Font.SourceSans
+					button.Text = obj.Name .. "  [" .. obj.ClassName .. "]\n" .. path
+					button.TextColor3 = textColor
+					button.TextSize = 12
+					button.TextWrapped = true
+					button.TextXAlignment = Enum.TextXAlignment.Left
+					button.Parent = results
+					local buttonPadding = Instance.new("UIPadding")
+					buttonPadding.PaddingLeft = UDim.new(0, 7)
+					buttonPadding.PaddingRight = UDim.new(0, 5)
+					buttonPadding.Parent = button
+					button.MouseButton1Click:Connect(function()
+						openResult(obj)
+					end)
+				end
+				results.CanvasSize = UDim2.new(0,0,0,layout.AbsoluteContentSize.Y + 12)
+				status.Text = tostring(total) .. " result(s). Tap a result to select it in Explorer; scripts also open in ScriptViewer."
+				if total > shown then status.Text = status.Text .. " Showing first " .. tostring(shown) .. "." end
+				if total == 0 then
+					local empty = Instance.new("TextLabel")
+					empty.BackgroundTransparency = 1
+					empty.Size = UDim2.new(1, -4, 0, 34)
+					empty.Font = Enum.Font.SourceSans
+					empty.Text = "No matches found."
+					empty.TextColor3 = Color3.fromRGB(175,175,175)
+					empty.TextSize = 13
+					empty.Parent = results
+				end
+			end
+
+			searchButton.MouseButton1Click:Connect(runSearch)
+			searchBox.FocusLost:Connect(function(enterPressed)
+				if enterPressed then runSearch() end
+			end)
+			return window
+		end
+
+		local dexFetchWindow = createDexFetchWindow()
+
 		-- Create Main Apps
 		-- DexBot is deliberately first so it is visible without scrolling the app list.
 		Main.CreateApp({Name = "DexBot", Icon = "rbxassetid://79279955142095", Window = dexBotWindow})
+		Main.CreateApp({Name = "DexFetch", Window = dexFetchWindow})
 		Main.CreateApp({Name = "Explorer", IconMap = Main.LargeIcons, Icon = "Explorer", Open = true, Window = Explorer.Window})
 		
 		Main.CreateApp({Name = "Properties", IconMap = Main.LargeIcons, Icon = "Properties", Open = true, Window = Properties.Window})
