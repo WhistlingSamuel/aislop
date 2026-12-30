@@ -15365,7 +15365,7 @@ player.CharacterAdded:Connect(setupCharacter)]]
 				if enterPressed then sendMessage() end
 			end)
 
-			addMessage("DexBot", "Hi. I'm the offline DexBot helper. I can inspect the local game and produce a few built-in Lua templates. Type /help to see the commands. I am rule-based, not a full AI model.", true, false)
+			addMessage("DexBot", "Hi. Just type what you want in normal language. I can inspect the current game and help with a limited set of Roblox Lua tasks offline. I am not a full generative AI model, so some requests will be beyond my built-in abilities.", true, false)
 			return window
 		end
 
