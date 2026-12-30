@@ -6705,8 +6705,36 @@ local function main()
 				end
 				
 				local insertedText = currentText:sub(prefix + 1, #currentText - suffix)
+				local removedText = previousText:sub(prefix + 1, #previousText - suffix)
 				obj.EditBoxCaptureText = currentText
-				
+
+				-- Mobile keyboards may report Backspace as a TextBox text change.
+				if #removedText > 0 then
+					for _ = 1, #removedText do
+						local startRange, endRange
+						if obj:IsValidRange() then
+							startRange = obj.SelectionRange[1]
+							endRange = obj.SelectionRange[2]
+						else
+							endRange = {obj.CursorX, obj.CursorY}
+						end
+						if not startRange then
+							local line = obj.Lines[obj.CursorY + 1] or ""
+							obj.CursorX = obj.CursorX - 1 - (line:sub(obj.CursorX - 3, obj.CursorX) == tabReplacement and 3 or 0)
+							if obj.CursorX < 0 then
+								obj.CursorY = obj.CursorY - 1
+								local previousLine = obj.Lines[obj.CursorY + 1] or ""
+								obj.CursorX = #previousLine
+							end
+							obj.FloatCursorX = obj.CursorX
+							obj:UpdateCursor()
+							startRange = {obj.CursorX, obj.CursorY}
+						end
+						obj:DeleteRange({startRange, endRange}, false, true)
+						obj:ResetSelection(true)
+						obj:JumpToCursor()
+					end
+				end
 				if insertedText ~= "" then
 					obj:AppendText(insertedText)
 				end
